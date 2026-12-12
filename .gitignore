@@ -1,0 +1,22 @@
+# Salesforce local and temporary files
+/.sfdx/
+/.sf/
+.localdevserver
+.localdevserver-*
+**/.metadata/
+
+# OS and IDE specific files
+.DS_Store
+.Thumbs.db
+.vscode/
+*.log
+
+# Node dependencies (if using npm packages/lwc local dev)
+node_modules/
+
+# Test and coverage reports
+.reports/
+coverage/assets/resources/cosmetic-events.json
+
+# Excluded scrap/Eclipse scripts
+randomUtilsAndScrapScripts/

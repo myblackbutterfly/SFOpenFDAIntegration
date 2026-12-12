@@ -128,9 +128,7 @@ public with sharing class FDA_RecallFetchAction {
                             rec.Termination_Date__c = parseFDADate(getStringOrDefault(item, 'termination_date', null));
                             
                             String codeInfo = getStringOrDefault(item, 'code_info', NOT_APPLICABLE);
-                            if (codeInfo != null && codeInfo.length() > 1000) {
-                                codeInfo = codeInfo.substring(0, 997) + '...';
-                            }
+                            
                             rec.Code_Info__c = codeInfo;
                             recallsToUpsert.add(rec);
                         }
