@@ -1,22 +1,31 @@
-# Salesforce local and temporary files
-/.sfdx/
-/.sf/
-.localdevserver
+# Salesforce CLI / DX local state & artifacts
+.sf/
+.sfdx/
+.localdevserver/
 .localdevserver-*
-**/.metadata/
-
-# OS and IDE specific files
-.DS_Store
-.Thumbs.db
-.vscode/
-*.log
-
-# Node dependencies (if using npm packages/lwc local dev)
-node_modules/
-
-# Test and coverage reports
 .reports/
-coverage/assets/resources/cosmetic-events.json
+coverage/
 
-# Excluded scrap/Eclipse scripts
-randomUtilsAndScrapScripts/
+# Python / virtual environments / caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Local secrets, logs, & stray scratch files
+.env
+.env.*
+*.log
+*.bak
+*.tmp
+*.swp
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,12 +1,18 @@
 public with sharing class FDA_RecallTriageAction {
 
     @TestVisible
+    private static final String DEFAULT_NAMED_CREDENTIAL_ENDPOINT = 'callout:FDA_Triage_Service/triage';
+
+    @TestVisible
     private static String testEndpointOverride;
 
     @TestVisible
     private static String testServiceKeyOverride;
 
-    private static FDA_Triage_Config__mdt cachedConfig;
+    @TestVisible
+    private static List<Map<String, Object>> testDefaultInventoryOverride;
+
+
 
     public class Request {
         @InvocableVariable(label='Recall Record ID' description='ID of the FDA_Recall__c record to triage' required=true)
@@ -42,11 +48,40 @@ public with sharing class FDA_RecallTriageAction {
         public String message;
     }
 
-    @InvocableMethod(
-        label='Triage FDA Recall via AI Service'
-        description='Sends an FDA_Recall__c record to the FastAPI /triage service and updates AI triage fields'
-        category='FDA Compliance'
-    )
+    public class BatchRequest {
+        @InvocableVariable(label='Batch Limit' description='Max unchecked recalls to triage (default 10)' required=false)
+        public Integer batchLimit;
+    }
+
+    @InvocableMethod(label='Triage Unchecked FDA Recalls Batch'
+                     description='Queries FDA_Recall__c where Alert_Checked__c = false and runs AI triage callouts')
+    public static List<Response> triageUncheckedBatch(List<BatchRequest> requests) {
+        Integer maxBatch = 10;
+        if (requests != null && !requests.isEmpty() && requests[0] != null && requests[0].batchLimit != null && requests[0].batchLimit > 0) {
+            maxBatch = Math.min(requests[0].batchLimit, 50);
+        }
+
+        List<FDA_Recall__c> unchecked = [
+            SELECT Id
+            FROM FDA_Recall__c
+            WHERE Alert_Checked__c = false
+            ORDER BY CreatedDate DESC
+            LIMIT :maxBatch
+        ];
+
+        List<Request> reqs = new List<Request>();
+        for (FDA_Recall__c rec : unchecked) {
+            Request r = new Request();
+            r.recallId = rec.Id;
+            reqs.add(r);
+        }
+
+        if (reqs.isEmpty()) {
+            return new List<Response>();
+        }
+        return triageRecalls(reqs);
+    }
+
     public static List<Response> triageRecalls(List<Request> requests) {
         List<Response> responses = new List<Response>();
         if (requests == null || requests.isEmpty()) {
@@ -54,9 +89,15 @@ public with sharing class FDA_RecallTriageAction {
         }
 
         Set<Id> recallIds = new Set<Id>();
+        Boolean needsDefaultInventory = false;
         for (Request req : requests) {
-            if (req != null && req.recallId != null) {
-                recallIds.add(req.recallId);
+            if (req != null) {
+                if (req.recallId != null) {
+                    recallIds.add(req.recallId);
+                }
+                if (String.isBlank(req.inventoryJson)) {
+                    needsDefaultInventory = true;
+                }
             }
         }
 
@@ -69,6 +110,10 @@ public with sharing class FDA_RecallTriageAction {
             FROM FDA_Recall__c
             WHERE Id IN :recallIds
         ]);
+
+        List<Map<String, Object>> defaultInventoryList = needsDefaultInventory
+            ? loadDefaultAssetInventory()
+            : null;
 
         String defaultEndpoint = resolveEndpointUrl();
         String serviceKey = resolveServiceKey();
@@ -114,12 +159,14 @@ public with sharing class FDA_RecallTriageAction {
 
                 if (String.isNotBlank(req.inventoryJson)) {
                     bodyMap.put('inventory_list', JSON.deserializeUntyped(req.inventoryJson));
+                } else if (defaultInventoryList != null && !defaultInventoryList.isEmpty()) {
+                    bodyMap.put('inventory_list', defaultInventoryList);
                 }
 
                 HttpRequest httpReq = new HttpRequest();
                 httpReq.setEndpoint(targetUrl);
                 httpReq.setMethod('POST');
-                httpReq.setTimeout(30000);
+                httpReq.setTimeout(60000);
                 httpReq.setHeader('Content-Type', 'application/json');
                 if (String.isNotBlank(serviceKey)) {
                     httpReq.setHeader('X-Service-Key', serviceKey);
@@ -177,38 +224,58 @@ public with sharing class FDA_RecallTriageAction {
         return responses;
     }
 
-    private static FDA_Triage_Config__mdt getActiveConfig() {
-        if (cachedConfig == null) {
-            List<FDA_Triage_Config__mdt> configs = [
-                SELECT Endpoint_URL__c, Service_Key__c
-                FROM FDA_Triage_Config__mdt
-                WHERE DeveloperName = 'Default'
-                LIMIT 1
-            ];
-            if (!configs.isEmpty()) {
-                cachedConfig = configs[0];
-            }
+    @TestVisible
+    private static List<Map<String, Object>> loadDefaultAssetInventory() {
+        if (Test.isRunningTest() && testDefaultInventoryOverride != null) {
+            return testDefaultInventoryOverride;
         }
-        return cachedConfig;
+
+        List<Map<String, Object>> items = new List<Map<String, Object>>();
+        List<Asset> assets = [
+            SELECT Id, Name, SerialNumber, Quantity, Status, Description,
+                   StockKeepingUnit, ProductCode, Product2Id,
+                   Product2.Name, Product2.ProductCode, Product2.Description,
+                   Product2.Family, Product2.StockKeepingUnit
+            FROM Asset
+            WHERE IsDeleted = false
+            LIMIT 500
+        ];
+
+        for (Asset a : assets) {
+            items.add(new Map<String, Object>{
+                'asset_id' => a.Id,
+                'asset_name' => a.Name,
+                'lot_or_serial' => a.SerialNumber,
+                'serial_number' => a.SerialNumber,
+                'quantity' => a.Quantity,
+                'status' => a.Status,
+                'asset_description' => a.Description,
+                'asset_sku' => a.StockKeepingUnit,
+                'product_id' => a.Product2Id,
+                'product_name' => (a.Product2 != null) ? a.Product2.Name : null,
+                'product_code' => String.isNotBlank(a.ProductCode)
+                    ? a.ProductCode
+                    : ((a.Product2 != null) ? a.Product2.ProductCode : null),
+                'product_sku' => (a.Product2 != null) ? a.Product2.StockKeepingUnit : null,
+                'product_family' => (a.Product2 != null) ? a.Product2.Family : null,
+                'product_description' => (a.Product2 != null) ? a.Product2.Description : null
+            });
+        }
+
+        return items;
     }
 
     private static String resolveEndpointUrl() {
         if (Test.isRunningTest() && String.isNotBlank(testEndpointOverride)) {
             return testEndpointOverride;
         }
-        FDA_Triage_Config__mdt cfg = getActiveConfig();
-        return (cfg != null && String.isNotBlank(cfg.Endpoint_URL__c))
-            ? cfg.Endpoint_URL__c
-            : 'https://triage.myblackbutterfly.net/triage';
+        return DEFAULT_NAMED_CREDENTIAL_ENDPOINT;
     }
 
     private static String resolveServiceKey() {
         if (Test.isRunningTest() && String.isNotBlank(testServiceKeyOverride)) {
             return testServiceKeyOverride;
         }
-        FDA_Triage_Config__mdt cfg = getActiveConfig();
-        return (cfg != null && String.isNotBlank(cfg.Service_Key__c))
-            ? cfg.Service_Key__c
-            : '';
+        return '';
     }
 }

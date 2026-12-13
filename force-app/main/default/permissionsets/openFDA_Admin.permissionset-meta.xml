@@ -4,6 +4,10 @@
         <application>openFDA_Enforcement</application>
         <visible>true</visible>
     </applicationVisibilities>
+    <externalCredentialPrincipalAccesses>
+        <enabled>true</enabled>
+        <externalCredentialPrincipal>FDA_Triage_External_Credential-TriagePrincipal</externalCredentialPrincipal>
+    </externalCredentialPrincipalAccesses>
     <fieldPermissions>
         <editable>true</editable>
         <field>FDA_Adverse_Event_Count__c.Event_Count__c</field>
@@ -209,10 +213,6 @@
         <field>FDA_Recall__c.Voluntary_Mandated__c</field>
         <readable>true</readable>
     </fieldPermissions>
-    <flowAccesses>
-        <enabled>true</enabled>
-        <flow>Scheduled_FDA_Recall_Sync</flow>
-    </flowAccesses>
     <hasActivationRequired>false</hasActivationRequired>
     <label>openFDA Admin Access</label>
     <objectPermissions>

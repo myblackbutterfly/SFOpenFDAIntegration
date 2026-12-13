@@ -6,12 +6,27 @@
         <members>FDA_RecallFetchAction</members>
         <members>FDA_RecallFetchActionTest</members>
         <members>FDA_RecallHttpCalloutMock</members>
+        <members>FDA_RecallTriageAction</members>
+        <members>FDA_RecallTriageActionTest</members>
         <name>ApexClass</name>
     </types>
     <types>
         <members>openFDA_Enforcement</members>
         <name>CustomApplication</name>
+    </types>    
+    <types>
+        <members>FDA_Adverse_Event_Count__c</members>
+        <members>FDA_Cosmetics_Event_Count__c</members>
+        <members>FDA_Cosmetics_Incident__c</members>
+        <members>FDA_Recall__c</members>
+        <members>FDA_Triage_Config__mdt</members>
+        <name>CustomObject</name>
     </types>
+   <types>
+        <members>FDA_Triage_Config__mdt.Default</members>
+        <name>CustomMetadata</name>
+    </types>
+
     <types>
         <members>FDA_Adverse_Event_Count__c</members>
         <members>FDA_Cosmetics_Event_Count__c</members>
@@ -33,16 +48,17 @@
         <name>FlexiPage</name>
     </types>
     <types>
-        <members>Scheduled_FDA_Recall_Sync</members>
+        <members>Scheduled_FDA_Recall_Feed</members>
+        <members>Scheduled_FDA_Recall_Triage_And_Alert</members>
         <name>Flow</name>
     </types>
+    
     <types>
         <members>FDA_Adverse_Event_Count__c-FDA Adverse Event Count Layout</members>
         <members>FDA_Cosmetics_Event_Count__c-FDA Cosmetics Event Summary Layout</members>
         <members>FDA_Cosmetics_Incident__c-FDA Cometics Report Layout</members>
         <members>FDA_Recall__c-FDA Device Recall Layout</members>
         <members>FDA_Recall__c-FDA Drug Recall Layout</members>
-        <members>FDA_Recall__c-FDA Food Recall Layout</members>
         <members>FDA_Recall__c-FDA Recall Layout</members>
         <name>Layout</name>
     </types>
@@ -50,7 +66,6 @@
         <members>Recall_Reports/FDA_Recalls_By_Type</members>
         <members>Recall_Reports/FDA_Adverse_Events_Trend_By_Type_kze</members>
         <members>Recall_Reports/FDA_Recalls_By_Country</members>
-        <members>Recall_Reports/FDA_Food_Recalls_By_Date</members>
         <members>Recall_Reports/FDA_Cosmetics_Events_by_AGEDate_Report_sEH</members>
         <members>Recall_Reports/FDA_Cosmetics_Event_By_Age_Trend_Ggn</members>
         <name>Report</name>
