@@ -1,16 +1,12 @@
-# **SFOpenFDAIntegration**
+# Healthcare CRM & AI Microservices Integration — CRM Connector (`SFOpenFDAIntegration`)
 
-Salesforce Integration for FDA Recall Polling and Alerting
+Salesforce integration for openFDA recall polling, normalization, alerting, and downstream AI triage orchestration. Part of the two-repository **Healthcare CRM & AI Microservices Integration** architecture, paired with [`openfda-ai-triage-microservice`](https://github.com/myblackbutterfly/openfda-ai-triage-microservice).
 
-SFOpenFDAIntegration is a Salesforce integration that polls openFDA enforcement feeds for drugs, medical devices, food, and cosmetics. It normalizes the JSON responses into custom Salesforce records and drives automated alerts when incoming recalls match subscriber criteria, with error handling built into both Apex and Flow.
+## Why This Architecture Exists (and Where It Stops)
 
-# **Why This Architecture Exists (and Where It Stops)**
+Salesforce is effective for operational state tracking, rule-based routing, and notifications, but it is not suited for bulk analytical warehousing or multi-model LLM triage. This design keeps CRM workflows focused on ingestion, external-ID upserts, and escalation while delegating AI evaluation and immutable audit logging to external microservices and AWS storage.
 
-Salesforce is a strong platform for operational state tracking, rule-based routing, and user notifications. It is the wrong tool for bulk reporting or historical data warehousing.
-
-Trying to force multi-year analytical queries or dimensional reporting inside Salesforce runs directly into governor limits on CPU time, heap size, and SOQL joins. This design draws a deliberate boundary: keep Salesforce focused on active recall triage and immediate workflow escalation, and push historical trend analysis downstream to an analytical database via incremental extracts (though this project has a few trend reports and categorical ratios (age-groups for incidents, …) for reference.
-
-```
+```mermaid
 flowchart LR
     subgraph External["External Regulatory Data"]
         FDA["openFDA REST APIs<br/>(Food, Drug, Device, Cosmetics)"]
@@ -27,47 +23,66 @@ flowchart LR
         ALERT["Targeted Alerts and<br/>Case or Task Escalation"]
     end
 
-    subgraph Downstream["Downstream Analytics (Boundary)"]
+    subgraph AI["AI Microservices & AWS Boundary"]
+        TRIAGE["openfda-ai-triage-microservice<br/>(FastAPI / Uvicorn / Pydantic)"]
+        S3[("Amazon S3<br/>(Partitioned Audit Logs)")]
+    end
+
+    subgraph Downstream["Downstream Analytics"]
         DW[("Analytical Warehouse / BI<br/>(Incremental Extract)")]
     end
 
     FDA <-->|HTTPS / JSON| NC
-|---|APEX
+    NC --> APEX
     APEX -->|Upsert by External ID| OBJ
     OBJ --> FLOW
     FLOW -->|Matches Criteria| ALERT
+    FLOW -.->|Async Triage| TRIAGE
+    TRIAGE --> S3
     OBJ -.->|SystemModstamp / CDC| DW
 ```
 
-# **Core Design Decisions**
+## Core Design Decisions
 
-* **Overlapping Polling schedule without redundancy via External IDs:** Recall records are upserted against deterministic FDA event and report identifiers (`Event_ID__c` and `Legacy_Report_ID__c`). Scheduled jobs can re-run overlapping query windows without creating duplicate records or clobbering active case work.  
-* **Defensive Parsing and Governor-Limit Control:** `FDA_RecallFetchAction` isolates endpoint configuration from callout execution and checks for null or empty collections before processing. Partial or malformed upstream payloads fail cleanly instead of throwing unhandled exceptions mid-batch.  
-* **Declarative Routing with Explicit Fault Paths:** Notification rules and email alerts live in Salesforce Flow so administrators can adjust criteria without touching Apex. Dedicated fault paths catch runtime errors and route diagnostics for review rather than dropping failures silently.  
-* **Scoped Security:** Access to custom objects, fields, and the `openFDA Enforcements` Lightning application is grouped into a single permission set (`openFDA_Admin`) instead of modifying standard profiles.
+* **Overlapping Polling Without Redundancy:** Records are upserted against deterministic FDA identifiers (`Event_ID__c` and `Legacy_Report_ID__c`), allowing overlapping schedules without duplicating active cases.
+* **Defensive Parsing & Governor Control:** `FDA_RecallFetchAction` isolates endpoint configuration from callout execution and guards against null/empty collections or malformed upstream payloads.
+* **Declarative Routing & Fault Paths:** Notification rules reside in Flow with explicit fault paths for diagnostics rather than silent drops.
+* **Scoped Security:** Object, field, and Lightning app access are grouped in `openFDA_Admin` instead of mutating standard profiles.
 
-# **Repository Structure**
+## Architecture Diagrams (`FIG_01`–`FIG_05`)
 
-t  
-force-app/main/default/  
-├── applications/  
-│   └── openFDA\_Enforcement.app-meta.xml        \# Lightning application definition  
-├── classes/  
-│   ├── FDA\_RecallFetchAction.cls               \# Invocable Apex REST callout and JSON parser  
-│   └── FDA\_RecallFetchActionTest.cls           \# Unit tests using HttpCalloutMock  
-├── flows/  
-│   └── ...                                     \# Scheduled polling and alert notification Flows  
-├── objects/  
-│   ├── FDA\_Recall\_\_c/                          \# Primary recall object and fields  
-│   └── FDA\_Cosmetics\_Incident\_\_c/              \# Cosmetics incident object and fields  
-└── permissionsets/  
-└── openFDA\_Admin.permissionset-meta.xml    \# Object, field, and application permissions
+Canonical diagram assets live in `docs/diagrams/` and are referenced from the companion microservice repository via raw GitHub URLs:
 
-````
+* `docs/diagrams/FIG_01.png` — System context & CRM/AI boundary
+* `docs/diagrams/FIG_02.png` — Component / C4 container view
+* `docs/diagrams/FIG_03.png` — Ingestion & triage sequence
+* `docs/diagrams/FIG_04.png` — Recall state & review lifecycle
+* `docs/diagrams/FIG_05.png` — Hybrid cloud & audit deployment
+
+## Repository Structure
+
+```text
+force-app/main/default/
+├── applications/
+│   └── openFDA_Enforcement.app-meta.xml        # Lightning application definition
+├── classes/
+│   ├── FDA_RecallFetchAction.cls               # Invocable Apex REST callout and JSON parser
+│   └── FDA_RecallFetchActionTest.cls           # Unit tests using HttpCalloutMock
+├── flows/
+│   └── ...                                     # Scheduled polling and alert notification Flows
+├── objects/
+│   ├── FDA_Recall__c/                          # Primary recall object and fields
+│   └── FDA_Cosmetics_Incident__c/              # Cosmetics incident object and fields
+└── permissionsets/
+    └── openFDA_Admin.permissionset-meta.xml    # Object, field, and application permissions
+docs/
+└── diagrams/
+    └── README.md                               # Figure index (FIG_01–FIG_05)
+```
 
 ## Testing and Verification
 
-`FDA_RecallFetchActionTest` uses `HttpCalloutMock` to verify callout and parsing behavior deterministically without live network calls:
+`FDA_RecallFetchActionTest` uses `HttpCalloutMock` for deterministic verification without live network calls:
 
 * **200 OK (Valid Payload):** Confirms JSON deserialization, field mapping, and external-ID upsert behavior.
 * **200 OK (Empty Result Set):** Confirms clean execution when no new recalls are returned.
@@ -87,5 +102,4 @@ sf org assign permset --name openFDA_Admin --target-org openfda-dev
 
 # Run Apex unit tests
 sf apex run test --class-names FDA_RecallFetchActionTest --result-format human --target-org openfda-dev
-````
-
+```
