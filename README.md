@@ -51,14 +51,12 @@ flowchart LR
 
 ## Architecture Diagrams (`FIG_01`–`FIG_05`)
 
-Canonical diagram assets live in `docs/diagrams/` and are referenced from the companion microservice repository via raw GitHub URLs:
-
-* `docs/diagrams/FIG_01.png` — System context & CRM/AI boundary
-* `docs/diagrams/FIG_02.png` — Component / C4 container view
-* `docs/diagrams/FIG_03.png` — Ingestion & triage sequence
-* `docs/diagrams/FIG_04.png` — Recall state & review lifecycle
-* `docs/diagrams/FIG_05.png` — Hybrid cloud & audit deployment
-
+Diagram assets live in `docs/diagrams/` and are referenced from the companion microservice repository via raw GitHub URLs:
+* `docs/diagrams/FIG_01_Python_Microservice_Component_Architecture.jpg` — Python microservice internal component & library architecture
+* `docs/diagrams/FIG_02_End_to_End_Integration_Sequence.jpg` — End-to-end integration sequence across API boundaries
+* `docs/diagrams/FIG_03_Clinical_Recall_State_Machine.jpg` — Clinical recall triage & alert state machine
+* `docs/diagrams/FIG_04_Hybrid_Cloud_Deployment_Topology.jpg` — Hybrid cloud deployment topology
+* `docs/diagrams/FIG_05_Salesforce_and_Cloud_ETL_Map.jpg` — Salesforce and cloud ETL map
 ## Repository Structure
 
 ```text
